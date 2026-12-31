@@ -23,14 +23,15 @@
         {
           # The check script's offset parsing and DRIFT threshold, on any system: the script run against a stub sntp.
           parse = pkgs.runCommand "time-sync-parse" { nativeBuildInputs = [ pkgs.gawk ]; } ''
-            awk_expr=$(sed -n "s/.*awk -v o=\"\$off\" -v m=[^ ]* '\(.*\)'.*/\1/p" ${./nix/module.nix})
+            awk_expr=$(sed -n "s/.*awk -v o=\"\$off\" -v m=.* '\(.*\)'.*/\1/p" ${./nix/module.nix})
             parse_expr=$(sed -n "s/.*awk '\(\/\^\[+-\]?.*exit }\)'.*/\1/p" ${./nix/module.nix})
-            [ -n "$awk_expr" ] && [ -n "$parse_expr" ]
+            [ -n "$awk_expr" ]
+            [ -n "$parse_expr" ]
             line='+0.012345 +/- 0.003 time.example 1.2.3.4'
             [ "$(printf '%s\n' "$line" | awk "$parse_expr")" = +0.012345 ]
             printf '%s\n' '-3.47 +/- 0.01 x' | awk "$parse_expr" | grep -qx -- -3.47
-            awk -v o=-3.47 -v m=1 "$awk_expr" && echo "DRIFT detected for -3.47 > 1"
-            ! awk -v o=0.2 -v m=1 "$awk_expr"
+            if ! awk -v o=-3.47 -v m=1 "$awk_expr"; then echo "-3.47 must be DRIFT at 1" >&2; exit 1; fi
+            if awk -v o=0.2 -v m=1 "$awk_expr"; then echo "0.2 must not be DRIFT at 1" >&2; exit 1; fi
             touch $out
           '';
         }
